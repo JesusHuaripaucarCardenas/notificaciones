@@ -1,0 +1,951 @@
+{
+  "info": {
+    "name": "vg-ms-notifications",
+    "description": "Microservicio de notificaciones de SisCáritas. Todas las rutas exigen un JWT de Keycloak (realm PRS04); el servicio resuelve rol y organización desde el token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8084",
+      "description": "URL del gateway o del servicio. En el ambiente compartido se usa la del gateway, igual que el front."
+    },
+    {
+      "key": "token",
+      "value": "",
+      "description": "JWT del usuario autenticado"
+    },
+    {
+      "key": "notificationId",
+      "value": "",
+      "description": "UUID de una notificación existente"
+    },
+    {
+      "key": "organizationId",
+      "value": "",
+      "description": "Solo SUPER_ADMIN: organización en la que actúa (reportar actividad o correo de bienvenida); no lee notificaciones"
+    }
+  ],
+  "item": [
+    {
+      "name": "NotificationRest",
+      "item": [
+        {
+          "name": "Mis notificaciones",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/notifications/mine?limit=50",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "mine"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "1-200"
+                }
+              ]
+            },
+            "description": "Activas para los roles del usuario del token. Devuelve un arreglo plano (no va envuelto en ApiResponse) porque es lo que consume el front."
+          },
+          "response": [
+            {
+              "name": "200 - bandeja",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/mine?limit=50",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "mine"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "1-200"
+                    }
+                  ]
+                },
+                "description": "Activas para los roles del usuario del token. Devuelve un arreglo plano (no va envuelto en ApiResponse) porque es lo que consume el front."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"11111111-1111-1111-1111-111111111111\",\n      \"organizationId\": \"org-1\",\n      \"type\": \"LOW_STOCK\",\n      \"title\": \"Stock bajo de medicamento\",\n      \"message\": \"\\\"Paracetamol\\\" tiene 2 unidades (mínimo 5).\",\n      \"severity\": \"WARNING\",\n      \"sourceService\": \"ms-medications\",\n      \"referenceId\": \"med-1\",\n      \"targetRoles\": [\n        \"ADMIN\",\n        \"BUYER\"\n      ],\n      \"targetUserId\": null,\n      \"actorName\": null,\n      \"actorRole\": null,\n      \"organizationName\": null,\n      \"readBy\": {},\n      \"status\": \"ACTIVE\",\n      \"createdAt\": \"2026-11-07T15:00:00Z\",\n      \"updatedAt\": \"2026-11-07T15:00:00Z\"\n    }\n  ],\n  \"message\": \"Notificaciones del usuario\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            },
+            {
+              "name": "400 - límite fuera de rango",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/mine?limit=50",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "mine"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "1-200"
+                    }
+                  ]
+                },
+                "description": "Activas para los roles del usuario del token. Devuelve un arreglo plano (no va envuelto en ApiResponse) porque es lo que consume el front."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": [\n    {\n      \"field\": \"limit\",\n      \"message\": \"must be greater than or equal to 1\"\n    }\n  ],\n  \"message\": \"La solicitud tiene parámetros inválidos\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Notificación por id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/notifications/{{notificationId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "{{notificationId}}"
+              ]
+            },
+            "description": "Envuelta en ApiResponse. 404 si no existe en la organización del token."
+          },
+          "response": [
+            {
+              "name": "200 - encontrada",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/{{notificationId}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "{{notificationId}}"
+                  ]
+                },
+                "description": "Envuelta en ApiResponse. 404 si no existe en la organización del token."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"11111111-1111-1111-1111-111111111111\",\n    \"organizationId\": \"org-1\",\n    \"type\": \"LOW_STOCK\",\n    \"title\": \"Stock bajo de medicamento\",\n    \"message\": \"\\\"Paracetamol\\\" tiene 2 unidades (mínimo 5).\",\n    \"severity\": \"WARNING\",\n    \"sourceService\": \"ms-medications\",\n    \"referenceId\": \"med-1\",\n    \"targetRoles\": [\n      \"ADMIN\",\n      \"BUYER\"\n    ],\n    \"targetUserId\": null,\n    \"actorName\": null,\n    \"actorRole\": null,\n    \"organizationName\": null,\n    \"readBy\": {},\n    \"status\": \"ACTIVE\",\n    \"createdAt\": \"2026-11-07T15:00:00Z\",\n    \"updatedAt\": \"2026-11-07T15:00:00Z\"\n  },\n  \"message\": \"Notificación encontrada\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            },
+            {
+              "name": "404 - no existe en la organización",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/{{notificationId}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "{{notificationId}}"
+                  ]
+                },
+                "description": "Envuelta en ApiResponse. 404 si no existe en la organización del token."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"La notificación solicitada no existe\"\n  },\n  \"message\": \"La notificación solicitada no existe\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            },
+            {
+              "name": "403 - SUPER_ADMIN",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/{{notificationId}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "{{notificationId}}"
+                  ]
+                },
+                "description": "Envuelta en ApiResponse. 404 si no existe en la organización del token."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": {\n    \"code\": \"FORBIDDEN\",\n    \"message\": \"SUPER_ADMIN no recibe notificaciones de las organizaciones\"\n  },\n  \"message\": \"SUPER_ADMIN no recibe notificaciones de las organizaciones\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Marcar como leída",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/notifications/{{notificationId}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "{{notificationId}}",
+                "read"
+              ]
+            },
+            "description": "Leída es por usuario (columna read_by, jsonb), no un booleano global."
+          },
+          "response": [
+            {
+              "name": "200 - leída",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/{{notificationId}}/read",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "{{notificationId}}",
+                    "read"
+                  ]
+                },
+                "description": "Leída es por usuario (columna read_by, jsonb), no un booleano global."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"11111111-1111-1111-1111-111111111111\",\n    \"organizationId\": \"org-1\",\n    \"type\": \"LOW_STOCK\",\n    \"title\": \"Stock bajo de medicamento\",\n    \"message\": \"\\\"Paracetamol\\\" tiene 2 unidades (mínimo 5).\",\n    \"severity\": \"WARNING\",\n    \"sourceService\": \"ms-medications\",\n    \"referenceId\": \"med-1\",\n    \"targetRoles\": [\n      \"ADMIN\",\n      \"BUYER\"\n    ],\n    \"targetUserId\": null,\n    \"actorName\": null,\n    \"actorRole\": null,\n    \"organizationName\": null,\n    \"readBy\": {\n      \"u-1\": \"2026-11-07T15:05:00\"\n    },\n    \"status\": \"ACTIVE\",\n    \"createdAt\": \"2026-11-07T15:00:00Z\",\n    \"updatedAt\": \"2026-11-07T15:00:00Z\"\n  },\n  \"message\": \"Notificación marcada como leída\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            },
+            {
+              "name": "404 - no existe",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/{{notificationId}}/read",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "{{notificationId}}",
+                    "read"
+                  ]
+                },
+                "description": "Leída es por usuario (columna read_by, jsonb), no un booleano global."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"La notificación solicitada no existe\"\n  },\n  \"message\": \"La notificación solicitada no existe\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Reportar una actividad",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"CREATED\",\n  \"entity\": \"MEDICATION\",\n  \"entityId\": \"6ad0e9ee07fd6e527aeb5dcd\",\n  \"entityLabel\": \"Paracetamol 500mg\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/notifications/activities",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "activities"
+              ]
+            },
+            "description": "Deja constancia de lo que acaba de hacer quien llama. Lo usa el front en cuanto una operación suya responde bien, porque los microservicios de origen no publican quién tocó cada registro.\n\nEl cuerpo solo dice QUÉ pasó. El nombre de quien actúa, su rol y la organización salen del token y nunca del cuerpo, así que no se puede firmar con otro nombre ni meter la notificación en otra organización. La audiencia la decide el tipo de registro.\n\naction: CREATED | UPDATED | DEACTIVATED | RESTORED\nentity: MEDICATION | MEDICATION_BATCH | PRODUCT | SPECIALTY | TREATMENT | THERAPY | CONSULTATION | APPOINTMENT | PATIENT\n\nAbierto a los roles de la aplicación (un token sin ninguno recibe 403): el que reporta es el mismo que actuó. 422 si falta la organización en el token (SUPER_ADMIN debe indicarla con X-Organization-Id)."
+          },
+          "response": [
+            {
+              "name": "201 - registrada",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"CREATED\",\n  \"entity\": \"MEDICATION\",\n  \"entityId\": \"6ad0e9ee07fd6e527aeb5dcd\",\n  \"entityLabel\": \"Paracetamol 500mg\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/activity",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "activity"
+                  ]
+                },
+                "description": "Deja constancia de lo que acaba de hacer quien llama. Lo usa el front en cuanto una operación suya responde bien, porque los microservicios de origen no publican quién tocó cada registro.\n\nEl cuerpo solo dice QUÉ pasó. El nombre de quien actúa, su rol y la organización salen del token y nunca del cuerpo, así que no se puede firmar con otro nombre ni meter la notificación en otra organización. La audiencia la decide el tipo de registro.\n\naction: CREATED | UPDATED | DEACTIVATED | RESTORED\nentity: MEDICATION | MEDICATION_BATCH | PRODUCT | SPECIALTY | TREATMENT | THERAPY | CONSULTATION | APPOINTMENT | PATIENT\n\nAbierto a los roles de la aplicación (un token sin ninguno recibe 403): el que reporta es el mismo que actuó. 422 si falta la organización en el token (SUPER_ADMIN debe indicarla con X-Organization-Id)."
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"11111111-1111-1111-1111-111111111111\",\n    \"organizationId\": \"org-1\",\n    \"type\": \"ACTIVITY_MEDICATION_CREATED\",\n    \"title\": \"Nuevo medicamento\",\n    \"message\": \"Geovani Sandoval Rosales registró el medicamento «Paracetamol 500mg».\",\n    \"severity\": \"INFO\",\n    \"sourceService\": \"ms-medications\",\n    \"referenceId\": \"med-9\",\n    \"targetRoles\": [\n      \"ADMIN\",\n      \"BUYER\"\n    ],\n    \"targetUserId\": null,\n    \"actorName\": \"Geovani Sandoval Rosales\",\n    \"actorRole\": \"CASHIER\",\n    \"organizationName\": null,\n    \"readBy\": {},\n    \"status\": \"ACTIVE\",\n    \"createdAt\": \"2026-11-07T15:00:00Z\",\n    \"updatedAt\": \"2026-11-07T15:00:00Z\"\n  },\n  \"message\": \"Actividad registrada\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            },
+            {
+              "name": "400 - acción desconocida",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"CREATED\",\n  \"entity\": \"MEDICATION\",\n  \"entityId\": \"6ad0e9ee07fd6e527aeb5dcd\",\n  \"entityLabel\": \"Paracetamol 500mg\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/activity",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "activity"
+                  ]
+                },
+                "description": "Deja constancia de lo que acaba de hacer quien llama. Lo usa el front en cuanto una operación suya responde bien, porque los microservicios de origen no publican quién tocó cada registro.\n\nEl cuerpo solo dice QUÉ pasó. El nombre de quien actúa, su rol y la organización salen del token y nunca del cuerpo, así que no se puede firmar con otro nombre ni meter la notificación en otra organización. La audiencia la decide el tipo de registro.\n\naction: CREATED | UPDATED | DEACTIVATED | RESTORED\nentity: MEDICATION | MEDICATION_BATCH | PRODUCT | SPECIALTY | TREATMENT | THERAPY | CONSULTATION | APPOINTMENT | PATIENT\n\nAbierto a los roles de la aplicación (un token sin ninguno recibe 403): el que reporta es el mismo que actuó. 422 si falta la organización en el token (SUPER_ADMIN debe indicarla con X-Organization-Id)."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": {\n    \"code\": \"BAD_REQUEST\",\n    \"message\": \"La solicitud no se pudo leer: revise el cuerpo y los parámetros enviados\"\n  },\n  \"message\": \"La solicitud no se pudo leer: revise el cuerpo y los parámetros enviados\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AdminNotificationRest",
+      "item": [
+        {
+          "name": "Crear notificación (ADMIN/MANAGER)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Obligatorio si el cuerpo no trae referenceId (8 a 64 letras, números o guiones). Reintentar con la misma clave devuelve la notificación ya creada."
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"MANUAL\",\n  \"title\": \"Mantenimiento programado\",\n  \"message\": \"El sistema estará fuera de servicio el sábado de 8 a 10 a. m.\",\n  \"severity\": \"WARNING\",\n  \"sourceService\": \"ms-notifications\",\n  \"targetRoles\": [\"ADMIN\", \"DOCTOR\"]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications"
+              ]
+            },
+            "description": "La organización sale siempre del token, nunca del cuerpo. 403 si el rol no es ADMIN ni MANAGER.\n\nIdempotente: la clave es `referenceId` o, si no viene, el encabezado `Idempotency-Key`. Sin ninguna de las dos responde 422."
+          },
+          "response": [
+            {
+              "name": "201 - creada",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"MANUAL\",\n  \"title\": \"Mantenimiento programado\",\n  \"message\": \"El sistema estará fuera de servicio el sábado de 8 a 10 a. m.\",\n  \"severity\": \"WARNING\",\n  \"sourceService\": \"ms-notifications\",\n  \"targetRoles\": [\"ADMIN\", \"DOCTOR\"]\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications"
+                  ]
+                },
+                "description": "La organización sale siempre del token, nunca del cuerpo. 403 si el rol no es ADMIN ni MANAGER."
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"11111111-1111-1111-1111-111111111111\",\n    \"organizationId\": \"org-1\",\n    \"type\": \"MANUAL\",\n    \"title\": \"Aviso\",\n    \"message\": \"Mensaje de prueba\",\n    \"severity\": \"INFO\",\n    \"sourceService\": \"ms-notifications\",\n    \"referenceId\": null,\n    \"targetRoles\": [\n      \"ADMIN\"\n    ],\n    \"targetUserId\": null,\n    \"actorName\": null,\n    \"actorRole\": null,\n    \"organizationName\": null,\n    \"readBy\": {},\n    \"status\": \"ACTIVE\",\n    \"createdAt\": \"2026-11-07T15:00:00Z\",\n    \"updatedAt\": \"2026-11-07T15:00:00Z\"\n  },\n  \"message\": \"Notificación creada exitosamente\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            },
+            {
+              "name": "400 - rol desconocido",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"MANUAL\",\n  \"title\": \"Mantenimiento programado\",\n  \"message\": \"El sistema estará fuera de servicio el sábado de 8 a 10 a. m.\",\n  \"severity\": \"WARNING\",\n  \"sourceService\": \"ms-notifications\",\n  \"targetRoles\": [\"ADMIN\", \"DOCTOR\"]\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications"
+                  ]
+                },
+                "description": "La organización sale siempre del token, nunca del cuerpo. 403 si el rol no es ADMIN ni MANAGER."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": [\n    {\n      \"field\": \"targetRoles[1]\",\n      \"message\": \"Rol destino desconocido: use ADMIN, DOCTOR, MANAGER, CASHIER o BUYER\"\n    }\n  ],\n  \"message\": \"La solicitud tiene campos inválidos\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            },
+            {
+              "name": "403 - sin permisos",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"MANUAL\",\n  \"title\": \"Mantenimiento programado\",\n  \"message\": \"El sistema estará fuera de servicio el sábado de 8 a 10 a. m.\",\n  \"severity\": \"WARNING\",\n  \"sourceService\": \"ms-notifications\",\n  \"targetRoles\": [\"ADMIN\", \"DOCTOR\"]\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications"
+                  ]
+                },
+                "description": "La organización sale siempre del token, nunca del cuerpo. 403 si el rol no es ADMIN ni MANAGER."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": {\n    \"code\": \"ACCESS_DENIED\",\n    \"message\": \"No cuenta con los permisos necesarios para esta operación\"\n  },\n  \"message\": \"No cuenta con los permisos necesarios para esta operación\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Desactivar notificación (ADMIN/MANAGER)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\": \"INACTIVE\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/notifications/{{notificationId}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "{{notificationId}}",
+                "status"
+              ]
+            },
+            "description": "Soft-delete: status pasa a INACTIVE."
+          },
+          "response": [
+            {
+              "name": "200 - desactivada",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/{{notificationId}}/deactivate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "{{notificationId}}",
+                    "deactivate"
+                  ]
+                },
+                "description": "Soft-delete: status pasa a INACTIVE."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"11111111-1111-1111-1111-111111111111\",\n    \"organizationId\": \"org-1\",\n    \"type\": \"LOW_STOCK\",\n    \"title\": \"Stock bajo de medicamento\",\n    \"message\": \"\\\"Paracetamol\\\" tiene 2 unidades (mínimo 5).\",\n    \"severity\": \"WARNING\",\n    \"sourceService\": \"ms-medications\",\n    \"referenceId\": \"med-1\",\n    \"targetRoles\": [\n      \"ADMIN\",\n      \"BUYER\"\n    ],\n    \"targetUserId\": null,\n    \"actorName\": null,\n    \"actorRole\": null,\n    \"organizationName\": null,\n    \"readBy\": {},\n    \"status\": \"INACTIVE\",\n    \"createdAt\": \"2026-11-07T15:00:00Z\",\n    \"updatedAt\": \"2026-11-07T15:00:00Z\"\n  },\n  \"message\": \"Notificación desactivada exitosamente\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            },
+            {
+              "name": "403 - sin permisos",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/{{notificationId}}/deactivate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "{{notificationId}}",
+                    "deactivate"
+                  ]
+                },
+                "description": "Soft-delete: status pasa a INACTIVE."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": {\n    \"code\": \"ACCESS_DENIED\",\n    \"message\": \"No cuenta con los permisos necesarios para esta operación\"\n  },\n  \"message\": \"No cuenta con los permisos necesarios para esta operación\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Correo de bienvenida (ADMIN/MANAGER)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ana@correo.com\",\n  \"fullName\": \"Ana Quispe Flores\",\n  \"username\": \"aquispe\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/notifications/welcome",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "welcome"
+              ]
+            },
+            "description": "Le escribe al usuario recién creado con su usuario y el enlace a la aplicación; no recibe ni envía contraseñas (la temporal la entrega quien creó la cuenta). Lo llama el front en cuanto ms-users confirma el alta. La organización sale del token. Si el servicio corre sin MAIL_USERNAME/MAIL_PASSWORD responde 200 con sent: false."
+          },
+          "response": [
+            {
+              "name": "200 - enviado",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"ana@correo.com\",\n  \"fullName\": \"Ana Quispe Flores\",\n  \"username\": \"aquispe\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/welcome",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "welcome"
+                  ]
+                },
+                "description": "Le escribe al usuario recién creado con su usuario y el enlace a la aplicación; no recibe ni envía contraseñas (la temporal la entrega quien creó la cuenta). Lo llama el front en cuanto ms-users confirma el alta. La organización sale del token. Si el servicio corre sin MAIL_USERNAME/MAIL_PASSWORD responde 200 con sent: false."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"sent\": true,\n    \"recipient\": \"ana@correo.com\"\n  },\n  \"message\": \"Correo de bienvenida enviado\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            },
+            {
+              "name": "200 - sin SMTP",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"ana@correo.com\",\n  \"fullName\": \"Ana Quispe Flores\",\n  \"username\": \"aquispe\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/welcome",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "welcome"
+                  ]
+                },
+                "description": "Le escribe al usuario recién creado con su usuario y el enlace a la aplicación; no recibe ni envía contraseñas (la temporal la entrega quien creó la cuenta). Lo llama el front en cuanto ms-users confirma el alta. La organización sale del token. Si el servicio corre sin MAIL_USERNAME/MAIL_PASSWORD responde 200 con sent: false."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"sent\": false,\n    \"recipient\": \"ana@correo.com\"\n  },\n  \"message\": \"Usuario creado, pero no hay servidor de correo configurado\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            },
+            {
+              "name": "400 - correo inválido",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"ana@correo.com\",\n  \"fullName\": \"Ana Quispe Flores\",\n  \"username\": \"aquispe\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notifications/welcome",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "welcome"
+                  ]
+                },
+                "description": "Le escribe al usuario recién creado con su usuario y el enlace a la aplicación; no recibe ni envía contraseñas (la temporal la entrega quien creó la cuenta). Lo llama el front en cuanto ms-users confirma el alta. La organización sale del token. Si el servicio corre sin MAIL_USERNAME/MAIL_PASSWORD responde 200 con sent: false."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": [\n    {\n      \"field\": \"email\",\n      \"message\": \"El correo no tiene un formato válido\"\n    }\n  ],\n  \"message\": \"La solicitud tiene campos inválidos\",\n  \"timestamp\": \"2026-11-07T15:00:00Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Actuator",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/actuator/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "Pública (permitAll). Incluye el estado de R2DBC."
+          },
+          "response": [
+            {
+              "name": "200 - arriba",
+              "originalRequest": {
+                "method": "GET",
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{base_url}}/actuator/health",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "actuator",
+                    "health"
+                  ]
+                },
+                "description": "Pública (permitAll). Incluye el estado de R2DBC."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"UP\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

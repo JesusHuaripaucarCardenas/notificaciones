@@ -1,0 +1,17 @@
+# Perfil de desarrollo local: se activa con SPRING_PROFILES_ACTIVE=dev.
+# Solo sobreescribe lo que cambia frente a application.yml.
+
+notifications:
+  # Barrido más frecuente y sin esperar al arranque, para probar sin aguardar 5 min.
+  poll-interval-ms: ${NOTIFICATIONS_POLL_INTERVAL_MS:60000}
+  poll-initial-delay-ms: ${NOTIFICATIONS_POLL_INITIAL_DELAY_MS:10000}
+
+logging:
+  level:
+    pe.edu.vallegrande.vgmsnotifications: DEBUG
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,env,loggers

@@ -1,0 +1,40 @@
+{
+  "_comment": "Exportación parcial del realm (formato 'Partial import' de Keycloak) con la cuenta de servicio de vg-ms-notifications (SEC-003). Sin secreto: lo genera Keycloak y vive solo en el VPS como KEYCLOAK_CLIENT_SECRET.",
+  "clients": [
+    {
+      "clientId": "vg-ms-notifications",
+      "name": "vg-ms-notifications (cuenta de servicio)",
+      "description": "Solo client_credentials: lee el catálogo de organizaciones y consulta ms-appointments. No inicia sesiones de usuario.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "bearerOnly": false,
+      "consentRequired": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-vg-ms-notifications",
+      "enabled": true,
+      "serviceAccountClientId": "vg-ms-notifications",
+      "realmRoles": [],
+      "clientRoles": {
+        "realm-management": [
+          "view-realm"
+        ]
+      }
+    }
+  ]
+}

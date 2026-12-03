@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Falsos positivos aceptados de OWASP Dependency-Check. Cada supresión lleva el
+  motivo y una fecha de revisión: una CVE real no se silencia aquí, se corrige
+  subiendo la dependencia.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+</suppressions>

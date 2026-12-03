@@ -1,0 +1,161 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: ms-notifications
+
+  # R2DBC - Conexión reactiva con PostgreSQL. Por defecto, una base local de
+  # desarrollo; la del despliegue (Supabase) llega por DB_R2DBC_URL, DB_USERNAME
+  # y DB_PASSWORD, que el perfil prod exige (SEC-014).
+  r2dbc:
+    url: ${DB_R2DBC_URL:r2dbc:postgresql://localhost:5432/postgres}
+    username: ${DB_USERNAME:postgres}
+    # Secreto: sin valor en el repositorio; lo define el despliegue (.env / docker-compose del VPS).
+    password: ${DB_PASSWORD:}
+    pool:
+      initial-size: 1
+      max-size: 5
+      max-idle-time: 5m
+      max-life-time: 30m
+      validation-query: SELECT 1
+
+  # Correo saliente. Sin MAIL_USERNAME/MAIL_PASSWORD el servicio arranca igual
+  # y lo único que no ocurre es el envío (ver MailClientAdapter): las credenciales
+  # se ponen como variables de entorno en el despliegue, nunca en este archivo.
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          # Si el servidor no contesta, se corta en 10s y no se queda un hilo
+          # de boundedElastic esperando indefinidamente.
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+
+  security:
+    oauth2:
+      # Valida el JWT de los usuarios que llaman a este servicio: firma (JWKS del
+      # issuer), issuer, vencimiento y audiencia (security.jwt.allowed-clients,
+      # SEC-004-D). El token de la cuenta de servicio de abajo es saliente: lo
+      # consumen la API admin de Keycloak y ms-appointments, no este servicio.
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:${keycloak.base-url}/realms/${keycloak.realm}}
+
+      # Cuenta de servicio propia del microservicio (SEC-003): el client
+      # confidencial "vg-ms-notifications", dedicado solo a este servicio y con
+      # client_credentials como único flujo. La usa para lo que no tiene un
+      # usuario detrás: leer el catálogo de organizaciones de la API admin de
+      # Keycloak (rol realm-management "view-realm", el único que tiene) y
+      # consultar ms-appointments. No comparte client con ningún otro servicio.
+      #
+      # Las fuentes con tenant (medications, therapies, consultations) NO se
+      # consultan con esta cuenta: acotan lo que devuelven
+      # al organizationId de quien llama, así que se consultan con el token de
+      # la persona que está leyendo su bandeja (ver CallerToken).
+      client:
+        registration:
+          notifications-poller:
+            provider: keycloak
+            client-id: ${KEYCLOAK_CLIENT_ID:vg-ms-notifications}
+            # Secreto: sin valor en el repositorio; lo define el despliegue.
+            client-secret: ${KEYCLOAK_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_ISSUER_URI:${keycloak.base-url}/realms/${keycloak.realm}}/protocol/openid-connect/token
+
+# URLs de los microservicios que se consultan periódicamente para generar
+# notificaciones. Todas pasan por el gateway: en el despliegue basta con
+# GATEWAY_URL, y cada SERVICES_*_URL sigue disponible para cambiar una sola.
+# Ningún host del despliegue se escribe en el repositorio (STD-079): los valores
+# por defecto son los de desarrollo local.
+services:
+  gateway-url: ${GATEWAY_URL:http://localhost:8083}
+  medications:
+    url: ${SERVICES_MEDICATIONS_URL:${services.gateway-url}/api/v1/inventory/overview?itemCategory=MEDICATION}
+  therapies:
+    url: ${SERVICES_THERAPIES_URL:${services.gateway-url}/api/v1/therapies}
+  consultations:
+    url: ${SERVICES_CONSULTATIONS_URL:${services.gateway-url}/api/v1/consultations}
+  appointments:
+    url: ${SERVICES_APPOINTMENTS_URL:${services.gateway-url}/api/v1/appointments}
+  # Cuentas de vg-ms-users: confirma que el destinatario del correo de acceso
+  # pertenece a la organización de quien lo envía (SEC-020).
+  users:
+    url: ${SERVICES_USERS_URL:${services.gateway-url}/api/v1/users}
+
+notifications:
+  # Cada cuánto el reloj revisa las citas (ms). También define la ventana de
+  # "novedad" de cualquier fuente: se considera nuevo lo creado en los últimos
+  # 3 intervalos, para no perder items por pequeños retrasos.
+  poll-interval-ms: ${NOTIFICATIONS_POLL_INTERVAL_MS:300000}
+  # Cuánto esperar tras el arranque antes de la primera revisión (ms). En 60s
+  # para no sumar llamadas salientes al pico de memoria del arranque (WebFlux +
+  # R2DBC + OAuth2 resource server + client) — ver SchedulingConfig.
+  poll-initial-delay-ms: ${NOTIFICATIONS_POLL_INITIAL_DELAY_MS:60000}
+  # Mínimo entre dos revisiones de la misma organización disparadas al leer la
+  # bandeja (ms). El front pregunta cada 30s y puede haber varios usuarios
+  # dentro, así que sin este límite se consultarían las fuentes sin parar.
+  on-demand-min-interval-ms: ${NOTIFICATIONS_ON_DEMAND_MIN_INTERVAL_MS:3000}
+  # Días de anticipación para avisar que un medicamento está por vencer.
+  expiration-warning-days: ${NOTIFICATIONS_EXPIRATION_WARNING_DAYS:30}
+  # Cada cuánto se atienden las revisiones pendientes que dejó la lectura de la
+  # bandeja (ms).
+  reader-sweep-delay-ms: ${NOTIFICATIONS_READER_SWEEP_DELAY_MS:1000}
+
+logging:
+  level:
+    root: INFO
+    pe.edu.vallegrande.vgmsnotifications: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+  health:
+    # Spring agrega un chequeo que abre una conexión al servidor de correo en
+    # cada /actuator/health. Si Gmail tarda o no hay credenciales, el health
+    # pasa a DOWN, el healthcheck del contenedor lo da por caído y Docker
+    # reinicia el servicio: el correo de bienvenida no vale una caída.
+    mail:
+      enabled: false
+
+# Catálogo de organizaciones: se lee de la API admin de Keycloak porque
+# ms-organization reserva el listado completo para SUPER_ADMIN, y la cuenta de
+# servicio ya tiene permisos de lectura sobre el realm. Sirve para nombrar la
+# organización de cada notificación cuando SUPER_ADMIN las ve todas juntas.
+# También arma el issuer-uri y el token-uri de arriba, salvo que se defina
+# KEYCLOAK_ISSUER_URI. Por defecto, el Keycloak de desarrollo local.
+keycloak:
+  base-url: ${KEYCLOAK_BASE_URL:http://localhost:8080}
+  realm: ${KEYCLOAK_REALM:PRS04}
+
+# Datos de la aplicación web, para el correo de bienvenida: el enlace que recibe
+# el usuario nuevo apunta aquí. En el despliegue, APP_BASE_URL es la web
+# publicada con el prefijo del <base href> del front; por defecto, el front de
+# desarrollo local. Se cambia sin tocar el front ni recompilar nada.
+app:
+  base-url: ${APP_BASE_URL:http://localhost:4200}
+  mail:
+    from-name: ${MAIL_FROM_NAME:SisCáritas}
+
+# Audiencia del JWT (SEC-004-D): clientes del realm para los que debe haberse
+# emitido el token entrante (en "aud" o como "azp"). Es el client con el que el
+# front inicia sesión (vg-ms-authentication); no es un secreto. Varios, separados
+# por coma.
+security:
+  jwt:
+    allowed-clients: ${JWT_ALLOWED_CLIENTS:sigrc-backend}

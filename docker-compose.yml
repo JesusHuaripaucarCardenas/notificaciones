@@ -1,0 +1,81 @@
+version: '3.8'
+
+# El servicio y el contenedor se llaman como el proyecto de GitLab
+# (vallegrande/as241s5_prs4/vg-ms-notifications).
+services:
+  vg-ms-notifications:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: jesushuaripaucarcardenas/ms-notifications:latest
+
+    container_name: vg-ms-notifications
+    pull_policy: always
+    mem_limit: 250m
+    cpus: "0.5"
+    restart: unless-stopped
+    # Sin "ports" a propósito (SEC-012): el servicio no se publica en el host.
+    # El gateway lo alcanza por la red interna sigrc-network y es el único
+    # punto de entrada público. Para probarlo suelto en local, correrlo con
+    # mvn y el perfil dev.
+    expose:
+      - "8084"
+    # Si alguien llegara a entrar al contenedor, no gana privilegios: sin
+    # capacidades de Linux (el puerto 8084 no necesita ninguna) y sin escalar
+    # con binarios setuid.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # Configuración del servidor
+      - SERVER_PORT=8084
+
+      # Base de datos, secretos y URLs del despliegue: la imagen corre con el
+      # perfil prod, que exige todas estas variables y no arranca sin ellas.
+      # Se completan en el VPS (o en un .env que no se versiona).
+      - DB_R2DBC_URL=${DB_R2DBC_URL}
+      - DB_USERNAME=${DB_USERNAME}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - KEYCLOAK_BASE_URL=${KEYCLOAK_BASE_URL}
+      - KEYCLOAK_CLIENT_ID=${KEYCLOAK_CLIENT_ID}
+      - KEYCLOAK_CLIENT_SECRET=${KEYCLOAK_CLIENT_SECRET}
+      - GATEWAY_URL=${GATEWAY_URL}
+      - APP_BASE_URL=${APP_BASE_URL}
+
+      # Las URLs de los microservicios que se consultan (SERVICES_*_URL) toman su
+      # valor por defecto de application.yml; solo se definen aquí si cambian.
+
+      # Correo saliente (Gmail con contraseña de aplicación). La cuenta y su
+      # contraseña se definen en el VPS; si faltan, el servicio funciona con
+      # normalidad y solo se salta el envío del correo de bienvenida.
+      - MAIL_HOST=smtp.gmail.com
+      - MAIL_PORT=587
+      - MAIL_USERNAME=${MAIL_USERNAME:-}
+      - MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      - MAIL_FROM_NAME=SisCáritas
+
+      # Scheduler de notificaciones
+      - NOTIFICATIONS_POLL_INTERVAL_MS=300000
+      - NOTIFICATIONS_POLL_INITIAL_DELAY_MS=60000
+      - NOTIFICATIONS_EXPIRATION_WARNING_DAYS=30
+
+      # Logging
+      - LOGGING_LEVEL_PE_EDU_VALLEGRANDE_VGMSNOTIFICATIONS=INFO
+
+      # Management
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,info
+    networks:
+      sigrc-network:
+        # Nombre anterior como alias de red: el gateway todavía enruta a
+        # vg-ms-sigrc-notifications:8084 y así sigue llegando sin cambios.
+        aliases:
+          - vg-ms-sigrc-notifications
+
+# Red bridge privada del VPS (SEC-012), creada una vez con
+#   scripts/setup-network.sh
+# y verificada con "scripts/setup-network.sh --verify". La comparten el gateway
+# y los microservicios; solo el gateway publica un puerto en el host.
+networks:
+  sigrc-network:
+    external: true

@@ -1,0 +1,57 @@
+# Perfil de producción: lo activa la imagen Docker (SPRING_PROFILES_ACTIVE=prod).
+#
+# Separa el ambiente (SEC-001, SEC-014): la URL de Keycloak, la base de datos,
+# los secretos y las URLs del despliegue no tienen respaldo y deben llegar por
+# variables de entorno; si falta alguna, el servicio no arranca en vez de caer
+# en silencio a la configuración de desarrollo local (Keycloak, base y gateway
+# en localhost). El único valor con respaldo es el nombre del realm de
+# producción. ProductionConfigGuard lo comprueba todo al arrancar.
+
+spring:
+  r2dbc:
+    url: ${DB_R2DBC_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  security:
+    oauth2:
+      client:
+        registration:
+          notifications-poller:
+            client-id: ${KEYCLOAK_CLIENT_ID}
+            client-secret: ${KEYCLOAK_CLIENT_SECRET}
+
+keycloak:
+  base-url: ${KEYCLOAK_BASE_URL}
+  # Realm de producción, declarado aquí y no heredado del perfil base: con él
+  # se arman el issuer que valida los tokens y el token-uri de la cuenta de
+  # servicio. KEYCLOAK_REALM lo cambia si el despliegue usa otro realm.
+  realm: ${KEYCLOAK_REALM:PRS04}
+
+services:
+  gateway-url: ${GATEWAY_URL}
+
+app:
+  base-url: ${APP_BASE_URL}
+
+logging:
+  level:
+    root: WARN
+    pe.edu.vallegrande.vgmsnotifications: INFO
+    AUDIT: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+# La documentación OpenAPI no se publica en producción: el contrato se consulta
+# en desarrollo (Swagger UI) o en el pipeline (escaneo OWASP ZAP).
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
